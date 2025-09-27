@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CM with MN - Learning Platform</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+</head>
+<body>
+    <div class="container" id="login-container">
+        <div class="login-box">
+            <div class="logo">
+                <img src="logo.svg" alt="CM with MN Logo">
+            </div>
+            <h2>Combined Maths - Madushan Neranjan</h2>
+            <p class="subtitle">ඉහළ අගයක් ඇති ඔබේ අනාගතයට පිවිසෙන්න</p>
+            
+            <div class="login-options">
+                <button id="google-login" class="login-btn">
+                    <img src="google-icon.svg" alt="Google Icon">
+                    Continue with Google
+                </button>
+                <p class="admin-login-link">Are you an admin? <a href="#" id="admin-login-link">Login here</a></p>
+            </div>
+            
+            <div class="help-links">
+                <a href="#">How to Register?</a>
+                <p>Hotline Contact: 0741981264</p>
+                <p class="powered-by">Powered by CMWM Developers</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="container" id="admin-login-container" style="display: none;">
+        <div class="login-box">
+            <div class="logo">
+                <img src="logo.svg" alt="CM with MN Logo">
+            </div>
+            <h2>Admin Login</h2>
+            
+            <div class="admin-login-form">
+                <input type="password" id="admin-password" placeholder="Enter admin password">
+                <button id="admin-login-btn" class="login-btn">Login</button>
+                <p class="back-to-login"><a href="#" id="back-to-login-link">Back to student login</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Dashboard -->
+    <div id="student-dashboard" style="display: none;">
+        <header>
+            <div class="header-content">
+                <h1>A/L 2026</h1>
+                <button id="logout-btn">Logout</button>
+            </div>
+        </header>
+        
+        <div class="dashboard-container">
+            <nav class="sidebar">
+                <div class="search-box">
+                    <input type="text" placeholder="Search...">
+                </div>
+                <ul class="menu">
+                    <li><a href="#"><span class="icon">📚</span> My Lessons</a></li>
+                    <li><a href="#"><span class="icon">📅</span> A/L 2027</a></li>
+                    <li><a href="#" class="active"><span class="icon">📅</span> A/L 2026</a></li>
+                    <li><a href="#"><span class="icon">📅</span> A/L 2025</a></li>
+                    <li><a href="#"><span class="icon">🎬</span> AL Video Modules</a></li>
+                    <li><a href="#"><span class="icon">🔄</span> GIT</a></li>
+                    <li><a href="#"><span class="icon">📝</span> O/L Courses</a></li>
+                    <li><a href="#"><span class="icon">💻</span> Practical Sessions</a></li>
+                    <li><a href="#"><span class="icon">📋</span> Tutes</a></li>
+                    <li><a href="#"><span class="icon">📄</span> Past Papers</a></li>
+                    <li><a href="#"><span class="icon">📑</span> PDFs</a></li>
+                    <li><a href="#"><span class="icon">💰</span> Payments & Socials</a></li>
+                </ul>
+            </nav>
+            
+            <main class="content">
+                <div id="lessons-container">
+                    <!-- Lessons will be dynamically loaded here -->
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="admin-dashboard" style="display: none;">
+        <header>
+            <div class="header-content">
+                <h1>Admin Dashboard</h1>
+                <button id="admin-logout-btn">Logout</button>
+            </div>
+        </header>
+        
+        <div class="admin-container">
+            <div class="admin-panel">
+                <h2>Assign Lessons to Students</h2>
+                <div class="admin-form">
+                    <div class="form-group">
+                        <label for="student-email">Student Email:</label>
+                        <input type="email" id="student-email" placeholder="Enter student email">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="lesson-month">Lesson Month:</label>
+                        <select id="lesson-month">
+                            <option value="january">January</option>
+                            <option value="february">February</option>
+                            <option value="march">March</option>
+                            <option value="april">April</option>
+                            <option value="may">May</option>
+                            <option value="june">June</option>
+                            <option value="july">July</option>
+                            <option value="august">August</option>
+                            <option value="september">September</option>
+                            <option value="october">October</option>
+                            <option value="november">November</option>
+                            <option value="december">December</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="lesson-year">Lesson Year:</label>
+                        <select id="lesson-year">
+                            <option value="2025">2025</option>
+                            <option value="2026" selected>2026</option>
+                            <option value="2027">2027</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="lesson-type">Lesson Type:</label>
+                        <select id="lesson-type">
+                            <option value="python">Python</option>
+                            <option value="logic-gates">Logic Gates</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="video-url">YouTube Video URL:</label>
+                        <input type="text" id="video-url" placeholder="Enter YouTube video URL">
+                    </div>
+                    
+                    <button id="assign-lesson-btn" class="admin-btn">Assign Lesson</button>
+                </div>
+                
+                <div class="student-list">
+                    <h3>Student Access List</h3>
+                    <div id="students-container">
+                        <!-- Student list will be dynamically loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
