@@ -21,6 +21,9 @@ const adminDashboard = document.getElementById('admin-dashboard');
 const lessonsContainer = document.getElementById('lessons-container');
 const studentsContainer = document.getElementById('students-container');
 
+// Discord webhook URL for logging
+const DISCORD_WEBHOOK_URL = 'https://discord.com/api/webhooks/1421544912704245920/doXyYcU0giT5YJ4MB424yBMg95-ffNlIKqIua-WNVAzt9dSASzNwKxoreA-M--C5rUGU';
+
 // Admin credentials
 const ADMIN_PASSWORD = 'phy123';
 
@@ -63,6 +66,10 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Assign Lesson Button
     document.getElementById('assign-lesson-btn').addEventListener('click', assignLesson);
+    
+    // Custom Lesson Type Buttons
+    document.getElementById('add-custom-type-btn').addEventListener('click', showCustomTypeInput);
+    document.getElementById('save-custom-type-btn').addEventListener('click', saveCustomType);
 });
 
 // Authentication Functions
@@ -137,64 +144,71 @@ function checkIfAdmin(email) {
 // Lesson Management Functions
 function assignLesson() {
     const studentEmail = document.getElementById('student-email').value;
-    const lessonMonth = document.getElementById('lesson-month').value;
-    const lessonYear = document.getElementById('lesson-year').value;
-    const lessonType = document.getElementById('lesson-type').value;
     const videoUrl = document.getElementById('video-url').value;
+    const month = document.getElementById('month').value;
+    const year = document.getElementById('year').value;
+    const lessonType = document.getElementById('lesson-type').value;
+    const lessonDescription = document.getElementById('lesson-description').value.trim() || 
+        "පාඩම අතරතුරදීම රාත්‍රී 7 සිට 9 දක්වා Zoom මගින්ද සම්බන්ධ වෙන්න. සෑම විනාඩි හෝ මිනිත්තු හැරෙන විනාඩි නැවතීම හැකිය. වැඩිදුර තොරතුරු දැනගැනීම සඳහා Telegram සමූහයට පිවිසෙන්න.";
     
-    if (!studentEmail || !videoUrl) {
-        alert('Please fill in all required fields.');
+    if (!studentEmail || !videoUrl || !month || !year || !lessonType) {
+        alert('Please fill in all required fields');
         return;
     }
     
-    // Check if student exists
+    // Check if student exists, if not create a new user document
     db.collection('users').doc(studentEmail).get()
-        .then(doc => {
-            if (!doc.exists) {
-                // Create a placeholder user if they don't exist yet
-                db.collection('users').doc(studentEmail).set({
+        .then((docSnapshot) => {
+            if (!docSnapshot.exists) {
+                // Create new user
+                sendLogToDiscord(`Admin created new student: ${studentEmail}`);
+                return db.collection('users').doc(studentEmail).set({
                     email: studentEmail,
-                    createdBy: currentUser ? currentUser.email : 'admin',
+                    isAdmin: false,
                     createdAt: firebase.firestore.FieldValue.serverTimestamp()
                 });
             }
-            
-            // Add lesson access
-            const lessonId = `${lessonYear}-${lessonMonth}-${lessonType}`;
-            db.collection('lessons').doc(lessonId).set({
-                month: lessonMonth,
-                year: lessonYear,
+            return Promise.resolve();
+        })
+        .then(() => {
+            // Add lesson to the lessons collection
+            const lessonId = `${year}-${month}-${lessonType}`;
+            return db.collection('lessons').doc(lessonId).set({
+                month: month,
+                year: year,
                 type: lessonType,
                 videoUrl: videoUrl,
+                description: lessonDescription,
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true })
-            .then(() => {
-                // Grant access to the student
-                db.collection('access').doc(`${studentEmail}-${lessonId}`).set({
-                    studentEmail: studentEmail,
-                    lessonId: lessonId,
-                    grantedBy: currentUser ? currentUser.email : 'admin',
-                    grantedAt: firebase.firestore.FieldValue.serverTimestamp()
-                })
-                .then(() => {
-                    alert(`Lesson access granted to ${studentEmail}`);
-                    document.getElementById('student-email').value = '';
-                    document.getElementById('video-url').value = '';
-                    loadStudents(); // Refresh the student list
-                })
-                .catch(error => {
-                    console.error('Error granting access:', error);
-                    alert('Error granting access. Please try again.');
-                });
-            })
-            .catch(error => {
-                console.error('Error saving lesson:', error);
-                alert('Error saving lesson. Please try again.');
+            }, { merge: true });
+        })
+        .then(() => {
+            // Grant access to the student
+            const lessonId = `${year}-${month}-${lessonType}`;
+            sendLogToDiscord(`Admin assigned ${month} ${year} lesson (${lessonType}) to ${studentEmail}`);
+            return db.collection('access').doc(`${studentEmail}-${lessonId}`).set({
+                studentEmail: studentEmail,
+                lessonId: lessonId,
+                grantedBy: currentUser ? currentUser.email : 'admin',
+                grantedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
         })
-        .catch(error => {
-            console.error('Error checking student:', error);
-            alert('Error checking student. Please try again.');
+        .then(() => {
+            alert('Lesson assigned successfully!');
+            document.getElementById('student-email').value = '';
+            document.getElementById('video-url').value = '';
+            document.getElementById('month').selectedIndex = 0;
+            document.getElementById('year').value = '';
+            document.getElementById('lesson-type').selectedIndex = 0;
+            document.getElementById('lesson-description').value = '';
+            
+            // Refresh student list
+            loadStudents();
+        })
+        .catch((error) => {
+            console.error('Error assigning lesson:', error);
+            alert('Error assigning lesson: ' + error.message);
+            sendLogToDiscord(`Error assigning lesson: ${error.message}`);
         });
 }
 
@@ -248,6 +262,10 @@ function createLessonCard(lessonData, lessonId) {
     const monthName = capitalizeFirstLetter(lessonData.month);
     const lessonType = capitalizeFirstLetter(lessonData.type);
     
+    // Use custom description if available, otherwise use default
+    const description = lessonData.description || 
+        "පාඩම අතරතුරදීම රාත්‍රී 7 සිට 9 දක්වා Zoom මගින්ද සම්බන්ධ වෙන්න. සෑම විනාඩි හෝ මිනිත්තු හැරෙන විනාඩි නැවතීම හැකිය. වැඩිදුර තොරතුරු දැනගැනීම සඳහා Telegram සමූහයට පිවිසෙන්න.";
+    
     const card = document.createElement('div');
     card.className = 'lesson-card';
     card.innerHTML = `
@@ -259,13 +277,19 @@ function createLessonCard(lessonData, lessonId) {
                 <iframe src="${getEmbedUrl(lessonData.videoUrl)}" allowfullscreen></iframe>
             </div>
             <div class="lesson-description">
-                පාඩම අතරතුරදීම රාත්‍රී 7 සිට 9 දක්වා Zoom මගින්ද සම්බන්ධ වෙන්න. සෑම විනාඩි හෝ මිනිත්තු හැරෙන විනාඩි නැවතීම හැකිය. වැඩිදුර තොරතුරු දැනගැනීම සඳහා Telegram සමූහයට පිවිසෙන්න.
+                ${description}
             </div>
         </div>
         <div class="lesson-footer">
             <button class="visit-btn">Visit</button>
         </div>
     `;
+    
+    // Add event listener for the visit button
+    card.querySelector('.visit-btn').addEventListener('click', () => {
+        sendLogToDiscord(`Student accessed lesson: ${monthName} ${lessonData.year} (${lessonType})`);
+        window.open(lessonData.videoUrl, '_blank');
+    });
     
     lessonsContainer.appendChild(card);
 }
@@ -311,12 +335,70 @@ function loadStudents() {
         });
 }
 
+// Custom Lesson Type Functions
+function showCustomTypeInput() {
+    document.getElementById('custom-type-group').style.display = 'block';
+}
+
+function saveCustomType() {
+    const customType = document.getElementById('custom-lesson-type').value.trim();
+    if (customType) {
+        const lessonTypeSelect = document.getElementById('lesson-type');
+        const option = document.createElement('option');
+        option.value = customType.toLowerCase().replace(/\s+/g, '-');
+        option.textContent = customType;
+        lessonTypeSelect.appendChild(option);
+        lessonTypeSelect.value = option.value;
+        
+        // Save custom type to Firestore for future use
+        db.collection('lesson_types').doc(option.value).set({
+            name: customType,
+            createdBy: currentUser ? currentUser.email : 'admin',
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        })
+        .then(() => {
+            sendLogToDiscord(`New lesson type created: ${customType}`);
+            document.getElementById('custom-type-group').style.display = 'none';
+            document.getElementById('custom-lesson-type').value = '';
+        })
+        .catch(error => {
+            console.error('Error saving custom type:', error);
+        });
+    }
+}
+
+// Discord Webhook Integration
+function sendLogToDiscord(message) {
+    if (!DISCORD_WEBHOOK_URL || DISCORD_WEBHOOK_URL === 'YOUR_DISCORD_WEBHOOK_URL') {
+        console.log('Discord webhook not configured:', message);
+        return;
+    }
+    
+    const payload = {
+        content: message,
+        username: 'CM with MN Learning Platform'
+    };
+    
+    fetch(DISCORD_WEBHOOK_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+    })
+    .catch(error => {
+        console.error('Error sending log to Discord:', error);
+    });
+}
+
 // Helper Functions
 function showLoginPage() {
     loginContainer.style.display = 'flex';
     adminLoginContainer.style.display = 'none';
     studentDashboard.style.display = 'none';
     adminDashboard.style.display = 'none';
+    
+    sendLogToDiscord('User logged out or viewing login page');
 }
 
 function showAdminLoginPage() {
